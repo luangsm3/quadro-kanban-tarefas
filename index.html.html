@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tarefas — Quadro Kanban</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Fonte Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            board: {
+              bg: '#0d0e11',
+              col: '#15171c',
+              card: '#1d2027',
+              cardHover: '#232730',
+              border: '#2b2f3a',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #0d0e11;
+      color: #f3f4f6;
+      font-family: 'Inter', sans-serif;
+    }
+
+    /* Scrollbar estilizada no tema escuro */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #15171c;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2b2f3a;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3f4554;
+    }
+
+    /* Efeitos de Drag and Drop */
+    .dragging {
+      opacity: 0.45;
+      transform: scale(0.98);
+    }
+    .drop-target-active {
+      border-color: #facc15 !important;
+      background-color: rgba(250, 204, 21, 0.04) !important;
+      box-shadow: inset 0 0 0 1px rgba(250, 204, 21, 0.25);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#0d0e11] text-gray-100 antialiased selection:bg-yellow-400 selection:text-gray-950">
+
+  <!-- Cabeçalho -->
+  <header class="sticky top-0 z-30 border-b border-[#2b2f3a] bg-[#0d0e11]/90 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        
+        <!-- Logo e Título -->
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-red-500 via-red-600 to-yellow-400 p-[1px] shadow-lg shadow-red-500/10">
+              <div class="w-full h-full bg-[#15171c] rounded-[11px] flex items-center justify-center">
+                <svg class="w-5 h-5 text-yellow-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2" />
+                </svg>
+              </div>
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <h1 class="text-xl font-bold tracking-tight text-white">Tarefas</h1>
+                <span class="text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md bg-red-500/10 text-red-400 border border-red-500/20">
+                  Kanban
+                </span>
+              </div>
+              <p class="text-xs text-gray-400">Quadro Kanban • Fluxo de desenvolvimento</p>
+            </div>
+          </div>
+
+          <!-- Botão Nova Tarefa (Mobile) -->
+          <button
+            onclick="openModal()"
+            class="lg:hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#facc15] hover:bg-yellow-300 active:scale-95 text-gray-950 font-bold text-sm transition-all shadow-md shadow-yellow-400/10 cursor-pointer"
+          >
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            <span>Nova</span>
+          </button>
+        </div>
+
+        <!-- Barra de Busca, Filtros e Ações -->
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+          
+          <!-- Campo de Busca -->
+          <div class="relative flex-1 sm:w-64">
+            <svg class="w-4 h-4 text-gray-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 103.5 10.5a7.5 7.5 0 0013.15 6.15z" />
+            </svg>
+            <input
+              id="searchInput"
+              type="text"
+              placeholder="Buscar tarefa ou tag..."
+              oninput="handleSearch(this.value)"
+              class="w-full pl-10 pr-8 py-2 rounded-xl bg-[#15171c] border border-[#2b2f3a] text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:border-yellow-400/70 transition-colors"
+            />
+            <button
+              id="clearSearchBtn"
+              onclick="clearSearch()"
+              title="Limpar busca"
+              class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300 p-1 cursor-pointer"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- Filtro Rápido por Prioridade -->
+          <div class="flex items-center bg-[#15171c] p-1 rounded-xl border border-[#2b2f3a] overflow-x-auto" role="group" aria-label="Filtrar por prioridade">
+            <button
+              onclick="setPriorityFilter('all')"
+              data-filter="all"
+              class="filter-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap bg-[#2b2f3a] text-white"
+            >
+              Todas
+            </button>
+            <button
+              onclick="setPriorityFilter('alta')"
+              data-filter="alta"
+              class="filter-btn px-2.5 py-1.5 rounded-lg text-xs font-medium text-gray-400 hover:text-red-400 transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+            >
+              <span class="w-2 h-2 rounded-full bg-red-500"></span>
+              Alta
+            </button>
+            <button
+              onclick="setPriorityFilter('media')"
+              data-filter="media"
+              class="filter-btn px-2.5 py-1.5 rounded-lg text-xs font-medium text-gray-400 hover:text-yellow-400 transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+            >
+              <span class="w-2 h-2 rounded-full bg-yellow-400"></span>
+              Média
+            </button>
+            <button
+              onclick="setPriorityFilter('baixa')"
+              data-filter="baixa"
+              class="filter-btn px-2.5 py-1.5 rounded-lg text-xs font-medium text-gray-400 hover:text-gray-200 transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+            >
+              <span class="w-2 h-2 rounded-full bg-gray-400"></span>
+              Baixa
+            </button>
+          </div>
+
+          <!-- Botões de Ação Desktop -->
+          <div class="flex items-center gap-2">
+            <button
+              onclick="openResetModal()"
+              title="Restaurar dados iniciais de exemplo"
+              class="px-3 py-2 rounded-xl bg-[#15171c] hover:bg-[#1d2027] border border-[#2b2f3a] text-gray-300 hover:text-white text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer"
+            >
+              <svg class="w-3.5 h-3.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+              <span>Restaurar</span>
+            </button>
+
+            <button
+              onclick="openModal()"
+              class="hidden lg:inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#facc15] hover:bg-yellow-300 active:scale-[0.98] text-gray-950 font-bold text-sm transition-all shadow-lg shadow-yellow-400/10 cursor-pointer"
+            >
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+              <span>+ Nova Tarefa</span>
+            </button>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Área Principal do Quadro Kanban -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    
+    <!-- Resumo Rápido -->
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-5 text-xs text-gray-400">
+      <div class="flex items-center gap-4">
+        <span>Total visível: <strong id="totalVisibleCount" class="text-gray-200">0</strong> tarefas</span>
+        <span class="hidden sm:inline text-gray-600">•</span>
+        <span class="hidden sm:inline">Arraste os cards entre colunas ou use as setas rápidas</span>
+      </div>
+      <div id="activeFilterNotice" class="hidden items-center gap-2 text-yellow-400">
+        <span>Filtro ativo</span>
+        <button onclick="resetFilters()" class="underline hover:text-yellow-300 cursor-pointer">Limpar filtros</button>
+      </div>
+    </div>
+
+    <!-- Grid das 3 Colunas -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-5 items-start">
+
+      <!-- Coluna 1: A Fazer -->
+      <section
+        data-status="todo"
+        ondragover="handleDragOver(event)"
+        ondragleave="handleDragLeave(event)"
+        ondrop="handleDrop(event, 'todo')"
+        class="kanban-column bg-[#15171c] border border-[#2b2f3a] rounded-2xl p-4 flex flex-col min-h-[420px] transition-all duration-200"
+      >
+        <div class="flex items-center justify-between mb-4 pb-3 border-b border-[#2b2f3a]">
+          <div class="flex items-center gap-2.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-[#ef4444] shadow-[0_0_8px_rgba(239,68,68,0.6)]"></span>
+            <h2 class="font-semibold text-sm text-gray-100 tracking-wide">A Fazer</h2>
+          </div>
+          <span id="count-todo" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-red-500/10 text-red-400 border border-red-500/20">
+            0
+          </span>
+        </div>
+
+        <div id="col-todo" class="flex-1 flex flex-col gap-3">
+          <!-- Cards inseridos via JS -->
+        </div>
+
+        <button
+          onclick="openModal('todo')"
+          class="mt-3 w-full py-2 rounded-xl border border-dashed border-[#2b2f3a] hover:border-red-500/50 hover:bg-[#1d2027]/60 text-xs font-medium text-gray-400 hover:text-gray-200 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+        >
+          <span>+ Adicionar em A Fazer</span>
+        </button>
+      </section>
+
+      <!-- Coluna 2: Em Progresso -->
+      <section
+        data-status="inprogress"
+        ondragover="handleDragOver(event)"
+        ondragleave="handleDragLeave(event)"
+        ondrop="handleDrop(event, 'inprogress')"
+        class="kanban-column bg-[#15171c] border border-[#2b2f3a] rounded-2xl p-4 flex flex-col min-h-[420px] transition-all duration-200"
+      >
+        <div class="flex items-center justify-between mb-4 pb-3 border-b border-[#2b2f3a]">
+          <div class="flex items-center gap-2.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-[#facc15] shadow-[0_0_8px_rgba(250,204,21,0.6)]"></span>
+            <h2 class="font-semibold text-sm text-gray-100 tracking-wide">Em Progresso</h2>
+          </div>
+          <span id="count-inprogress" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-yellow-400/10 text-yellow-400 border border-yellow-400/20">
+            0
+          </span>
+        </div>
+
+        <div id="col-inprogress" class="flex-1 flex flex-col gap-3">
+          <!-- Cards inseridos via JS -->
+        </div>
+
+        <button
+          onclick="openModal('inprogress')"
+          class="mt-3 w-full py-2 rounded-xl border border-dashed border-[#2b2f3a] hover:border-yellow-400/50 hover:bg-[#1d2027]/60 text-xs font-medium text-gray-400 hover:text-gray-200 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+        >
+          <span>+ Adicionar em Em Progresso</span>
+        </button>
+      </section>
+
+      <!-- Coluna 3: Concluído -->
+      <section
+        data-status="done"
+        ondragover="handleDragOver(event)"
+        ondragleave="handleDragLeave(event)"
+        ondrop="handleDrop(event, 'done')"
+        class="kanban-column bg-[#15171c] border border-[#2b2f3a] rounded-2xl p-4 flex flex-col min-h-[420px] transition-all duration-200"
+      >
+        <div class="flex items-center justify-between mb-4 pb-3 border-b border-[#2b2f3a]">
+          <div class="flex items-center gap-2.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-200/80 shadow-[0_0_8px_rgba(253,230,138,0.35)]"></span>
+            <h2 class="font-semibold text-sm text-gray-100 tracking-wide">Concluído</h2>
+          </div>
+          <span id="count-done" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#2b2f3a]/80 text-amber-200/90 border border-[#3a3f4d]">
+            0
+          </span>
+        </div>
+
+        <div id="col-done" class="flex-1 flex flex-col gap-3">
+          <!-- Cards inseridos via JS -->
+        </div>
+
+        <button
+          onclick="openModal('done')"
+          class="mt-3 w-full py-2 rounded-xl border border-dashed border-[#2b2f3a] hover:border-amber-200/40 hover:bg-[#1d2027]/60 text-xs font-medium text-gray-400 hover:text-gray-200 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+        >
+          <span>+ Adicionar em Concluído</span>
+        </button>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- Rodapé discreto -->
+  <footer class="border-t border-[#2b2f3a]/70 py-4 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-gray-500">
+      <span>Tarefas • Quadro Kanban Interativo</span>
+      <span>Desenvolvido por <a href="https://github.com/luangsm3" target="_blank" rel="noopener noreferrer" class="text-gray-300 hover:text-yellow-400 font-medium transition-colors">@luangsm3</a></span>
+    </div>
+  </footer>
+
+  <!-- Modal Criar / Editar Tarefa -->
+  <div id="taskModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="w-full max-w-md bg-[#15171c] border border-[#2b2f3a] rounded-2xl shadow-2xl overflow-hidden animate-[fadeIn_0.15s_ease-out]">
+      
+      <!-- Topo do Modal -->
+      <div class="px-6 py-4 border-b border-[#2b2f3a] flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-yellow-400"></span>
+          <h3 id="modalTitle" class="text-base font-bold text-white">Nova Tarefa</h3>
+        </div>
+        <button onclick="closeModal()" class="text-gray-400 hover:text-white p-1 rounded-lg hover:bg-[#1d2027] transition-colors cursor-pointer">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Formulário -->
+      <form id="taskForm" onsubmit="saveTask(event)" class="p-6 space-y-4">
+        <input type="hidden" id="taskId" />
+
+        <div>
+          <label for="taskTitle" class="block text-xs font-semibold uppercase tracking-wider text-gray-400 mb-1.5">
+            Título da Tarefa *
+          </label>
+          <input
+            id="taskTitle"
+            type="text"
+            required
+            maxlength="80"
+            placeholder="Ex: Implementar autenticação JWT no Spring Boot"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-[#0d0e11] border border-[#2b2f3a] text-sm text-white placeholder-gray-500 focus:outline-none focus:border-yellow-400 transition-colors"
+          />
+        </div>
+
+        <div>
+          <label for="taskDesc" class="block text-xs font-semibold uppercase tracking-wider text-gray-400 mb-1.5">
+            Descrição Curta
+          </label>
+          <textarea
+            id="taskDesc"
+            rows="3"
+            maxlength="220"
+            placeholder="Detalhes técnicos, critérios de aceite ou observações..."
+            class="w-full px-3.5 py-2.5 rounded-xl bg-[#0d0e11] border border-[#2b2f3a] text-sm text-white placeholder-gray-500 focus:outline-none focus:border-yellow-400 transition-colors resize-none"
+          ></textarea>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="taskPriority" class="block text-xs font-semibold uppercase tracking-wider text-gray-400 mb-1.5">
+              Prioridade
+            </label>
+            <select
+              id="taskPriority"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-[#0d0e11] border border-[#2b2f3a] text-sm text-white focus:outline-none focus:border-yellow-400 transition-colors"
+            >
+              <option value="alta">Alta (Urgente)</option>
+              <option value="media" selected>Média (Normal)</option>
+              <option value="baixa">Baixa (Opcional)</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="taskTag" class="block text-xs font-semibold uppercase tracking-wider text-gray-400 mb-1.5">
+              Categoria / Tag
+            </label>
+            <input
+              id="taskTag"
+              type="text"
+              maxlength="20"
+              placeholder="Ex: Back-end, Front-end"
+              value="Front-end"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-[#0d0e11] border border-[#2b2f3a] text-sm text-white placeholder-gray-500 focus:outline-none focus:border-yellow-400 transition-colors"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label for="taskStatus" class="block text-xs font-semibold uppercase tracking-wider text-gray-400 mb-1.5">
+            Coluna
+          </label>
+          <select
+            id="taskStatus"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-[#0d0e11] border border-[#2b2f3a] text-sm text-white focus:outline-none focus:border-yellow-400 transition-colors"
+          >
+            <option value="todo">A Fazer</option>
+            <option value="inprogress">Em Progresso</option>
+            <option value="done">Concluído</option>
+          </select>
+        </div>
+
+        <div class="pt-3 flex items-center justify-end gap-2.5 border-t border-[#2b2f3a]">
+          <button
+            type="button"
+            onclick="closeModal()"
+            class="px-4 py-2 rounded-xl bg-[#1d2027] hover:bg-[#262a34] text-sm font-medium text-gray-300 transition-colors cursor-pointer"
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            class="px-5 py-2 rounded-xl bg-[#facc15] hover:bg-yellow-300 text-gray-950 font-bold text-sm transition-colors shadow-md shadow-yellow-400/10 cursor-pointer"
+          >
+            Salvar Tarefa
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal de Confirmação (Excluir ou Restaurar sem usar confirm()) -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="w-full max-w-sm bg-[#15171c] border border-[#2b2f3a] rounded-2xl shadow-2xl p-6">
+      <div class="flex items-center gap-3 mb-3">
+        <div class="w-9 h-9 rounded-xl bg-red-500/10 border border-red-500/20 flex items-center justify-center text-red-400">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+        </div>
+        <h3 id="confirmTitle" class="text-base font-bold text-white">Confirmar ação</h3>
+      </div>
+      <p id="confirmMessage" class="text-sm text-gray-400 mb-5 leading-relaxed">
+        Tem certeza que deseja prosseguir?
+      </p>
+      <div class="flex items-center justify-end gap-2.5">
+        <button
+          onclick="closeConfirmModal()"
+          class="px-4 py-2 rounded-xl bg-[#1d2027] hover:bg-[#262a34] text-sm font-medium text-gray-300 transition-colors cursor-pointer"
+        >
+          Cancelar
+        </button>
+        <button
+          id="confirmActionBtn"
+          class="px-4 py-2 rounded-xl bg-[#ef4444] hover:bg-red-500 text-white font-semibold text-sm transition-colors cursor-pointer"
+        >
+          Confirmar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast de Notificação -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 px-4 py-3 rounded-xl bg-[#1d2027] border border-[#2b2f3a] text-sm text-gray-100 shadow-2xl">
+    <span id="toastDot" class="w-2 h-2 rounded-full bg-yellow-400"></span>
+    <span id="toastText">Ação concluída</span>
+  </div>
+
+  <script>
+    // Chave do localStorage
+    const STORAGE_KEY = 'luangsm3_kanban_tarefas_v1';
+
+    // Dados iniciais realistas de desenvolvimento web e portfólio
+    const DEFAULT_TASKS = [
+      {
+        id: 'task-1',
+        title: 'API REST de Produtos com Java Spring Boot',
+        description: 'Implementar endpoints CRUD com validação Bean Validation, tratamento global de exceções e documentação Swagger.',
+        priority: 'alta',
+        tag: 'Back-end',
+        status: 'todo'
+      },
+      {
+        id: 'task-2',
+        title: 'Responsividade da Landing Page Comercial',
+        description: 'Ajustar breakpoints mobile e tablet usando Tailwind CSS, garantindo espaçamento equilibrado e CTA visível.',
+        priority: 'media',
+        tag: 'UI/UX',
+        status: 'todo'
+      },
+      {
+        id: 'task-3',
+        title: 'Integração de Estado e Filtros no Quadro Kanban',
+        description: 'Finalizar arrastar e soltar entre colunas, busca instantânea e persistência automática no localStorage.',
+        priority: 'alta',
+        tag: 'Front-end',
+        status: 'inprogress'
+      },
+      {
+        id: 'task-4',
+        title: 'Componentização de Gráficos em React',
+        description: 'Refatorar cards de indicadores financeiros com transições suaves e suporte completo ao tema escuro.',
+        priority: 'baixa',
+        tag: 'React',
+        status: 'inprogress'
+      },
+      {
+        id: 'task-5',
+        title: 'Publicar Dashboard de Moedas no GitHub Pages',
+        description: 'Configurar build de produção, verificar caminhos relativos e validar links no portfólio luangsm3.github.io.',
+        priority: 'media',
+        tag: 'Deploy',
+        status: 'done'
+      }
+    ];
+
+    // Estado da aplicação
+    let tasks = [];
+    let searchQuery = '';
+    let priorityFilter = 'all';
+    let draggedTaskId = null;
+
+    // Inicialização
+    document.addEventListener('DOMContentLoaded', () => {
+      loadTasks();
+      renderBoard();
+    });
+
+    // Carregar do localStorage ou inicializar com dados padrão
+    function loadTasks() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          tasks = Array.isArray(parsed) ? parsed : [...DEFAULT_TASKS];
+        } else {
+          tasks = [...DEFAULT_TASKS];
+          saveToStorage();
+        }
+      } catch (e) {
+        tasks = [...DEFAULT_TASKS];
+      }
+    }
+
+    function saveToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+      } catch (e) {
+        console.error('Erro ao salvar no localStorage:', e);
+      }
+    }
+
+    // Escapar HTML para evitar XSS
+    function escapeHTML(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    // Configuração visual das prioridades
+    function getPriorityBadge(priority) {
+      switch (priority) {
+        case 'alta':
+          return `
+            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-red-500/15 text-red-400 border border-red-500/25">
+              <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>
+              Alta
+            </span>
+          `;
+        case 'media':
+          return `
+            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-yellow-400/15 text-yellow-300 border border-yellow-400/25">
+              <span class="w-1.5 h-1.5 rounded-full bg-yellow-400"></span>
+              Média
+            </span>
+          `;
+        default:
+          return `
+            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-gray-500/15 text-gray-300 border border-gray-500/25">
+              <span class="w-1.5 h-1.5 rounded-full bg-gray-400"></span>
+              Baixa
+            </span>
+          `;
+      }
+    }
+
+    // Renderizar todo o quadro
+    function renderBoard() {
+      const columns = {
+        todo: document.getElementById('col-todo'),
+        inprogress: document.getElementById('col-inprogress'),
+        done: document.getElementById('col-done')
+      };
+
+      Object.values(columns).forEach(col => col.innerHTML = '');
+
+      const query = searchQuery.trim().toLowerCase();
+      const filteredTasks = tasks.filter(task => {
+        const matchesPriority = priorityFilter === 'all' || task.priority === priorityFilter;
+        const matchesSearch = !query ||
+          task.title.toLowerCase().includes(query) ||
+          (task.description && task.description.toLowerCase().includes(query)) ||
+          (task.tag && task.tag.toLowerCase().includes(query));
+        return matchesPriority && matchesSearch;
+      });
+
+      const counts = { todo: 0, inprogress: 0, done: 0 };
+
+      filteredTasks.forEach(task => {
+        if (columns[task.status]) {
+          counts[task.status]++;
+          columns[task.status].appendChild(createCardElement(task));
+        }
+      });
+
+      // Atualizar contadores
+      document.getElementById('count-todo').textContent = counts.todo;
+      document.getElementById('count-inprogress').textContent = counts.inprogress;
+      document.getElementById('count-done').textContent = counts.done;
+      document.getElementById('totalVisibleCount').textContent = filteredTasks.length;
+
+      // Aviso de filtro ativo
+      const filterNotice = document.getElementById('activeFilterNotice');
+      if (query || priorityFilter !== 'all') {
+        filterNotice.classList.remove('hidden');
+        filterNotice.classList.add('flex');
+      } else {
+        filterNotice.classList.add('hidden');
+        filterNotice.classList.remove('flex');
+      }
+
+      // Estado vazio por coluna
+      Object.entries(columns).forEach(([status, container]) => {
+        if (counts[status] === 0) {
+          container.innerHTML = `
+            <div class="flex flex-col items-center justify-center py-10 px-4 text-center border border-dashed border-[#2b2f3a]/70 rounded-xl bg-[#0d0e11]/40">
+              <p class="text-xs text-gray-500">Nenhuma tarefa nesta coluna</p>
+            </div>
+          `;
+        }
+      });
+    }
+
+    // Criar elemento DOM de um card
+    function createCardElement(task) {
+      const card = document.createElement('article');
+      card.className = 'group bg-[#1d2027] hover:bg-[#232730] border border-[#2b2f3a] hover:border-[#3c4252] rounded-xl p-3.5 transition-all duration-150 shadow-sm cursor-grab active:cursor-grabbing';
+      card.draggable = true;
+      card.dataset.id = task.id;
+
+      card.addEventListener('dragstart', (e) => {
+        draggedTaskId = task.id;
+        card.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', task.id);
+      });
+
+      card.addEventListener('dragend', () => {
+        draggedTaskId = null;
+        card.classList.remove('dragging');
+        document.querySelectorAll('.kanban-column').forEach(col => col.classList.remove('drop-target-active'));
+      });
+
+      const canMoveLeft = task.status !== 'todo';
+      const canMoveRight = task.status !== 'done';
+      const isDone = task.status === 'done';
+
+      card.innerHTML = `
+        <div class="flex items-start justify-between gap-2 mb-2.5">
+          <div class="flex flex-wrap items-center gap-1.5">
+            ${getPriorityBadge(task.priority)}
+            ${task.tag ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-[#15171c] text-gray-300 border border-[#2b2f3a]">${escapeHTML(task.tag)}</span>` : ''}
+          </div>
+
+          <div class="flex items-center gap-1 opacity-80 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+            <button
+              onclick="openModal(null, '${task.id}')"
+              title="Editar tarefa"
+              class="p-1.5 rounded-lg text-gray-400 hover:text-yellow-400 hover:bg-[#15171c] transition-colors cursor-pointer"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+              </svg>
+            </button>
+            <button
+              onclick="confirmDeleteTask('${task.id}')"
+              title="Excluir tarefa"
+              class="p-1.5 rounded-lg text-gray-400 hover:text-red-400 hover:bg-[#15171c] transition-colors cursor-pointer"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <h3 class="text-sm font-semibold leading-snug mb-1.5 ${isDone ? 'line-through text-gray-400' : 'text-gray-100'}">
+          ${escapeHTML(task.title)}
+        </h3>
+
+        ${task.description ? `
+          <p class="text-xs text-gray-400 leading-relaxed mb-3 line-clamp-3">
+            ${escapeHTML(task.description)}
+          </p>
+        ` : '<div class="mb-2"></div>'}
+
+        <div class="pt-2.5 border-t border-[#2b2f3a]/80 flex items-center justify-between">
+          <span class="text-[11px] text-gray-500 font-mono">#${task.id.slice(-4)}</span>
+
+          <div class="flex items-center gap-1">
+            <button
+              onclick="moveTask('${task.id}', -1)"
+              ${!canMoveLeft ? 'disabled' : ''}
+              title="Mover para coluna anterior"
+              class="p-1.5 rounded-lg border border-[#2b2f3a] bg-[#15171c] text-gray-300 hover:border-yellow-400/50 hover:text-yellow-400 disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+              </svg>
+            </button>
+            <button
+              onclick="moveTask('${task.id}', 1)"
+              ${!canMoveRight ? 'disabled' : ''}
+              title="Mover para próxima coluna"
+              class="p-1.5 rounded-lg border border-[#2b2f3a] bg-[#15171c] text-gray-300 hover:border-yellow-400/50 hover:text-yellow-400 disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      `;
+
+      return card;
+    }
+
+    // Mover card via botões de seta
+    function moveTask(taskId, direction) {
+      const order = ['todo', 'inprogress', 'done'];
+      const task = tasks.find(t => t.id === taskId);
+      if (!task) return;
+
+      const currentIndex = order.indexOf(task.status);
+      const nextIndex = currentIndex + direction;
+      if (nextIndex >= 0 && nextIndex < order.length) {
+        task.status = order[nextIndex];
+        saveToStorage();
+        renderBoard();
+      }
+    }
+
+    // Handlers de Drag and Drop
+    function handleDragOver(e) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      const col = e.currentTarget;
+      if (!col.classList.contains('drop-target-active')) {
+        col.classList.add('drop-target-active');
+      }
+    }
+
+    function handleDragLeave(e) {
+      const col = e.currentTarget;
+      if (!col.contains(e.relatedTarget)) {
+        col.classList.remove('drop-target-active');
+      }
+    }
+
+    function handleDrop(e, newStatus) {
+      e.preventDefault();
+      const col = e.currentTarget;
+      col.classList.remove('drop-target-active');
+
+      const id = e.dataTransfer.getData('text/plain') || draggedTaskId;
+      if (!id) return;
+
+      const task = tasks.find(t => t.id === id);
+      if (task && task.status !== newStatus) {
+        task.status = newStatus;
+        saveToStorage();
+        renderBoard();
+        const labels = { todo: 'A Fazer', inprogress: 'Em Progresso', done: 'Concluído' };
+        showToast(`Movida para "${labels[newStatus]}"`, 'yellow');
+      }
+    }
+
+    // Busca e Filtros
+    function handleSearch(val) {
+      searchQuery = val;
+      const clearBtn = document.getElementById('clearSearchBtn');
+      if (val.trim().length > 0) {
+        clearBtn.classList.remove('hidden');
+      } else {
+        clearBtn.classList.add('hidden');
+      }
+      renderBoard();
+    }
+
+    function clearSearch() {
+      const input = document.getElementById('searchInput');
+      input.value = '';
+      handleSearch('');
+      input.focus();
+    }
+
+    function setPriorityFilter(priority) {
+      priorityFilter = priority;
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        if (btn.dataset.filter === priority) {
+          btn.classList.add('bg-[#2b2f3a]', 'text-white', 'font-semibold');
+          btn.classList.remove('text-gray-400', 'font-medium');
+        } else {
+          btn.classList.remove('bg-[#2b2f3a]', 'text-white', 'font-semibold');
+          btn.classList.add('text-gray-400', 'font-medium');
+        }
+      });
+      renderBoard();
+    }
+
+    function resetFilters() {
+      clearSearch();
+      setPriorityFilter('all');
+    }
+
+    // Modal Criar / Editar
+    function openModal(defaultStatus = 'todo', editTaskId = null) {
+      const modal = document.getElementById('taskModal');
+      const form = document.getElementById('taskForm');
+      const modalTitle = document.getElementById('modalTitle');
+
+      form.reset();
+
+      if (editTaskId) {
+        const task = tasks.find(t => t.id === editTaskId);
+        if (!task) return;
+        modalTitle.textContent = 'Editar Tarefa';
+        document.getElementById('taskId').value = task.id;
+        document.getElementById('taskTitle').value = task.title;
+        document.getElementById('taskDesc').value = task.description || '';
+        document.getElementById('taskPriority').value = task.priority;
+        document.getElementById('taskTag').value = task.tag || '';
+        document.getElementById('taskStatus').value = task.status;
+      } else {
+        modalTitle.textContent = 'Nova Tarefa';
+        document.getElementById('taskId').value = '';
+        document.getElementById('taskStatus').value = defaultStatus || 'todo';
+        document.getElementById('taskPriority').value = 'media';
+        document.getElementById('taskTag').value = 'Front-end';
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => document.getElementById('taskTitle').focus(), 50);
+    }
+
+    function closeModal() {
+      const modal = document.getElementById('taskModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveTask(e) {
+      e.preventDefault();
+
+      const id = document.getElementById('taskId').value;
+      const title = document.getElementById('taskTitle').value.trim();
+      const description = document.getElementById('taskDesc').value.trim();
+      const priority = document.getElementById('taskPriority').value;
+      const tag = document.getElementById('taskTag').value.trim() || 'Geral';
+      const status = document.getElementById('taskStatus').value;
+
+      if (!title) return;
+
+      if (id) {
+        const index = tasks.findIndex(t => t.id === id);
+        if (index !== -1) {
+          tasks[index] = { ...tasks[index], title, description, priority, tag, status };
+          showToast('Tarefa atualizada com sucesso', 'yellow');
+        }
+      } else {
+        const newTask = {
+          id: 'task-' + Date.now().toString(36),
+          title,
+          description,
+          priority,
+          tag,
+          status
+        };
+        tasks.unshift(newTask);
+        showToast('Nova tarefa criada', 'yellow');
+      }
+
+      saveToStorage();
+      renderBoard();
+      closeModal();
+    }
+
+    // Modal de Confirmação (Excluir / Restaurar)
+    let pendingConfirmAction = null;
+
+    function confirmDeleteTask(taskId) {
+      const task = tasks.find(t => t.id === taskId);
+      if (!task) return;
+
+      document.getElementById('confirmTitle').textContent = 'Excluir tarefa';
+      document.getElementById('confirmMessage').textContent = `Deseja remover "${task.title}" do quadro? Essa ação não pode ser desfeita.`;
+      const btn = document.getElementById('confirmActionBtn');
+      btn.textContent = 'Excluir';
+      btn.className = 'px-4 py-2 rounded-xl bg-[#ef4444] hover:bg-red-500 text-white font-semibold text-sm transition-colors cursor-pointer';
+
+      pendingConfirmAction = () => {
+        tasks = tasks.filter(t => t.id !== taskId);
+        saveToStorage();
+        renderBoard();
+        showToast('Tarefa removida', 'red');
+      };
+
+      openConfirmModal();
+    }
+
+    function openResetModal() {
+      document.getElementById('confirmTitle').textContent = 'Restaurar tarefas de exemplo';
+      document.getElementById('confirmMessage').textContent = 'Isso substituirá as tarefas atuais pelos 5 exemplos iniciais do portfólio. Deseja continuar?';
+      const btn = document.getElementById('confirmActionBtn');
+      btn.textContent = 'Restaurar';
+      btn.className = 'px-4 py-2 rounded-xl bg-[#facc15] hover:bg-yellow-300 text-gray-950 font-bold text-sm transition-colors cursor-pointer';
+
+      pendingConfirmAction = () => {
+        tasks = [...DEFAULT_TASKS];
+        resetFilters();
+        saveToStorage();
+        renderBoard();
+        showToast('Dados de exemplo restaurados', 'yellow');
+      };
+
+      openConfirmModal();
+    }
+
+    function openConfirmModal() {
+      const modal = document.getElementById('confirmModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirmModal() {
+      const modal = document.getElementById('confirmModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      pendingConfirmAction = null;
+    }
+
+    document.getElementById('confirmActionBtn').addEventListener('click', () => {
+      if (typeof pendingConfirmAction === 'function') {
+        pendingConfirmAction();
+      }
+      closeConfirmModal();
+    });
+
+    // Fechar modais com ESC ou clique no fundo
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeModal();
+        closeConfirmModal();
+      }
+    });
+
+    document.getElementById('taskModal').addEventListener('click', (e) => {
+      if (e.target === e.currentTarget) closeModal();
+    });
+
+    document.getElementById('confirmModal').addEventListener('click', (e) => {
+      if (e.target === e.currentTarget) closeConfirmModal();
+    });
+
+    // Toast visual
+    let toastTimeout = null;
+    function showToast(message, color = 'yellow') {
+      const toast = document.getElementById('toast');
+      const dot = document.getElementById('toastDot');
+      const text = document.getElementById('toastText');
+
+      text.textContent = message;
+      dot.className = color === 'red'
+        ? 'w-2 h-2 rounded-full bg-red-500'
+        : 'w-2 h-2 rounded-full bg-yellow-400';
+
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 2600);
+    }
+  </script>
+</body>
+</html>
